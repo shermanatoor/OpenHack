@@ -68,7 +68,7 @@ export function Evidence({ heading, source }: { heading: string; source: unknown
  */
 export function inlineJson(text: string): string {
   let out = "", depth = 0, start = 0;
-  const prose = (part: string) => part.replace(/`/g, "\\`");
+  const prose = (part: string) => part.replace(/\\/g, "\\\\").replace(/`/g, "\\`");
   const code = (part: string) => {
     const fence = "`".repeat(Math.max(0, ...(part.match(/`+/g) ?? []).map((run) => run.length)) + 1);
     const pad = part.startsWith("`") || part.endsWith("`") ? " " : "";
