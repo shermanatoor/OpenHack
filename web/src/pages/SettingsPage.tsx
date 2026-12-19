@@ -19,6 +19,7 @@ import { ErrorBanner, Loading, Spinner } from "../components/ui";
 import { OpenHackAccountSettings, useOpenHackAccount } from "../components/OpenHackAccount";
 import { Checkbox } from "../components/controls/Checkbox";
 import { installUpdate, loadUpdate, useUpdate } from "../update";
+import { GITHUB_REPO_URL } from "../../../src/shared/updates";
 
 /** Settings tabs are routes: #/settings (Provider), #/settings/instructions, #/settings/workspace, #/settings/account. */
 export const SETTINGS_TABS = [
@@ -352,6 +353,12 @@ function UpdatesCard({ settings, onChange }: { settings: SettingsView; onChange:
               {status}
               {view?.available && !view.canInstall ? ` ${view.reason} Run ${view.command} in a terminal.` : ""}
             </span>
+            {settings.updateCheck !== false && (
+              <span className="settings-row-desc">
+                Updates are fetched from
+                <a className="settings-update-source" href={GITHUB_REPO_URL} target="_blank" rel="noopener noreferrer">{GITHUB_REPO_URL}</a>
+              </span>
+            )}
           </div>
           <div className="settings-row-control settings-update-actions">
             {view?.available && view.canInstall ? (

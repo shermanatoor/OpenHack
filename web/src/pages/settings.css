@@ -440,4 +440,11 @@
 .settings-update-actions {
   display: flex;
   justify-content: flex-end;
+  width: auto;
+}
+.settings-update-source {
+  display: block;
+  color: var(--fg);
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }

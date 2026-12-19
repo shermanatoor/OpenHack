@@ -17,4 +17,8 @@ export interface UpdateView {
   error?: string;
 }
 export interface UpdateResponse { update: UpdateView }
+/** GitHub owner/name OpenHack publishes releases to. */
+export const GITHUB_REPO = "theclouddj/OpenHack";
+/** Public GitHub page for that repository. */
+export const GITHUB_REPO_URL = `https://github.com/${GITHUB_REPO}`;
 export const INSTALL_COMMAND = "curl -fsSL https://raw.githubusercontent.com/theclouddj/OpenHack/main/install.sh | sh";
