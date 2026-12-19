@@ -206,7 +206,6 @@ OpenHack listens on loopback and stores its workspace under `~/.openhack`:
 settings.json
 credentials.json
 account.json              # the optional OpenHack sign-in, when you use it
-telemetry.json            # the random ID for the install and update event
 updates.json              # when OpenHack last checked for a new release
 chats/                    # conversations with the assistant
 dashboard-<port>.json
@@ -245,18 +244,6 @@ An update downloads the release for your system from GitHub, checks it against i
 The check asks GitHub for the latest release and sends nothing about you or your work. Turn it off in Settings, with `openhack config set updateCheck off`, or with `OPENHACK_NO_UPDATE_CHECK=1`; you can still update by hand.
 
 Version 2.0.0 has no updater. Run the installer again once to get one: `curl -fsSL https://raw.githubusercontent.com/theclouddj/OpenHack/main/install.sh | sh`. A copy run from source is updated with git.
-
-## Anonymous install and update event
-
-OpenHack sends one event when it is installed and one each time it is updated. That is the only telemetry. An event contains:
-
-- the OpenHack version, and on an update the version it replaced
-- the operating system and processor type (for example `darwin`, `arm64`)
-- a random ID made for this install, stored in `telemetry.json` in your data folder
-
-It does not contain anything about your projects, code, targets, findings, providers, models or how you use OpenHack. The event goes to OpenHack's own server (`telemetry.openhack.com`), not to an analytics company. The server stores the event and the time it arrived. It does not store your IP address or a location.
-
-Turn it off in Settings → Workspace, with `openhack config set telemetry off`, or by setting `OPENHACK_TELEMETRY=0` or `DO_NOT_TRACK=1`. Nothing is sent in CI or from a copy run from source. Set `OPENHACK_TELEMETRY_DEBUG=1` to print each event as it is sent.
 
 ## Development
 
