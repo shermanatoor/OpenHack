@@ -3,7 +3,7 @@ import { join, resolve } from "node:path";
 import { z } from "zod";
 import { reasoningEfforts, type AgentClient } from "../harnesses/code-scanning/openai";
 import { createClient, defaultModel, providerStatuses, requireProvider } from "../providers";
-import { KeyRejectedError, checkEndpointKey, listProviderModels, morphCatalog, morphPrices } from "../providers/models";
+import { KeyRejectedError, checkEndpointKey, isOpenRouterUrl, listProviderModels, morphCatalog, morphPrices, openRouterCatalog, openRouterPrices } from "../providers/models";
 import { LEGACY_CUSTOM_ID, MORPH_BASE_URL, customEndpointSchema, customKeyName, providerLabel, customRef, customRefId, isCustomRef } from "../shared/providers";
 import type { CustomEndpoint, ProviderModel, ProviderRef } from "../shared/providers";
 import { initializeExecution, newReport, scan, ScanControl, type ScanLimits } from "../harnesses/code-scanning/scanner";
@@ -49,6 +49,8 @@ export class LocalWorkspace {
   private readonly checkProvider: boolean;
   private readonly modelLister: typeof listProviderModels;
   private readonly checkEndpointKey?: typeof checkEndpointKey;
+  /** Tests that fake model listing must not reach OpenRouter's public catalog either. */
+  private readonly liveCatalogs: boolean;
   private operations: Promise<unknown> = Promise.resolve();
   private closing = false;
 
@@ -67,6 +69,7 @@ export class LocalWorkspace {
     this.checkProvider = !options.clientFactory;
     this.modelLister = options.listModels ?? listProviderModels;
     this.checkEndpointKey = options.checkEndpointKey ?? (options.listModels ? undefined : checkEndpointKey);
+    this.liveCatalogs = !options.listModels;
     if (options.account || accountEnabled()) this.account = new OpenHackAccount({ home: this.home, ...options.account });
     const account = this.account;
     this.pentests = new LocalPentests({
@@ -194,10 +197,17 @@ export class LocalWorkspace {
       return {ok: true, label: "Morph", ref: provider, model, api: "chat_completions", baseUrl: MORPH_BASE_URL, key: credentials.morph!, ...(prices ? {prices} : {})};
     }
     const endpoint = endpoints.find(e => e.id === customRefId(provider))!;
+    const prices = await this.customPrices(endpoint, model);
     return {
       ok: true, label: endpoint.name, ref: provider, model, api: endpoint.api, baseUrl: endpoint.baseUrl, key: credentials[customKeyName(endpoint.id)] ?? "",
       ...(endpoint.auth === "header" ? {authHeader: endpoint.header} : {}), ...(endpoint.auth === "none" ? {noAuth: true} : {}),
+      ...(prices ? {prices} : {}),
     };
+  }
+  /** OpenRouter publishes token prices; other custom endpoints usually do not. */
+  private async customPrices(endpoint: CustomEndpoint, model: string) {
+    if (!this.liveCatalogs || !isOpenRouterUrl(endpoint.baseUrl)) return undefined;
+    return openRouterCatalog().then(catalog => openRouterPrices(catalog, model)).catch(() => undefined);
   }
   listChats() { return this.chats.list(); }
   getChat(id: string) { return this.chats.get(id); }
@@ -448,6 +458,11 @@ export class LocalWorkspace {
     const cli = settings.provider === "codex" || settings.provider === "claude-code";
     let prices: ScanLimits["prices"];
     if (settings.provider === "morph") prices = await morphCatalog().then(catalog => morphPrices(catalog, settings.model)).catch(() => undefined);
+    else if (isCustomRef(settings.provider)) {
+      const endpoint = (settings.customEndpoints ?? []).find(item => item.id === customRefId(settings.provider));
+      prices = endpoint ? await this.customPrices(endpoint, settings.model) : undefined;
+      prices ??= await this.pentests.priceFor(settings.model);
+    }
     else if (!cli) prices = await this.pentests.priceFor(settings.model);
     return {...(cli ? {maxConcurrent: 8} : {}), spendUsd: settings.maxScanUsd ?? DEFAULT_SCAN_USD, ...(prices ? {prices} : {})};
   }
