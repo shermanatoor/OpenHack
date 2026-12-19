@@ -21,7 +21,8 @@ export const customEndpointSchema = z.object({
   /** Stable id; the provider ref for this endpoint is `custom:<id>`. */
   id: z.string().regex(/^[a-f0-9-]{36}$/),
   name: z.string().trim().min(1).max(60),
-  baseUrl: z.string().trim().max(2048).url().refine(value => /^https?:\/\//i.test(value), "Use an http or https URL."),
+  baseUrl: z.string().trim().max(2048).url().refine(value => /^https?:\/\//i.test(value), "Use an http or https URL.")
+    .refine(value => !customEndpointBlocked(value), "Cloud metadata and link-local addresses cannot be custom model endpoints."),
   /** "chat_completions" (POST /chat/completions) or "responses" (POST /responses). */
   api: z.enum(["chat_completions", "responses"]),
   /** "bearer": Authorization: Bearer <key>; "header": the key in `header`; "none": no key. */
@@ -29,6 +30,37 @@ export const customEndpointSchema = z.object({
   header: z.string().trim().max(100).regex(/^[A-Za-z0-9-]*$/, "Header names use letters, digits and dashes.").default(""),
 }).strict().refine(value => value.auth !== "header" || value.header.length > 0, { message: "Name the header that carries the key.", path: ["header"] });
 export type CustomEndpoint = z.infer<typeof customEndpointSchema>;
+
+function customEndpointHost(baseUrl: string): string | undefined {
+  try { return new URL(baseUrl).hostname.toLowerCase().replace(/^\[|\]$/g, ""); }
+  catch { return undefined; }
+}
+
+/** Metadata and link-local URLs are never a model endpoint. Loopback stays allowed for Ollama. */
+export function customEndpointBlocked(baseUrl: string): boolean {
+  const host = customEndpointHost(baseUrl);
+  if (!host) return false;
+  if (host === "metadata" || host === "metadata.google.internal" || host.endsWith(".metadata.google.internal") || host === "instance-data") return true;
+  if (host === "169.254.169.254" || host.startsWith("169.254.") || host === "0.0.0.0" || host === "::" || host === "fd00:ec2::254") return true;
+  const first = host.split(":")[0] ?? "";
+  return host.includes(":") && /^fe[89ab][0-9a-f]$/.test(first);
+}
+
+/** Loopback and private LAN endpoints are allowed, but the key and prompts leave this process. */
+export function customEndpointWarning(baseUrl: string): string | undefined {
+  const host = customEndpointHost(baseUrl);
+  if (!host || customEndpointBlocked(baseUrl)) return undefined;
+  if (host === "localhost" || host === "127.0.0.1" || host === "::1" || host.endsWith(".localhost")) {
+    return "This endpoint is on this machine. Only use a local model you trust; the API key and prompts are sent there.";
+  }
+  const octets = host.split(".").map(Number);
+  const privateV4 = octets.length === 4 && octets.every(value => Number.isInteger(value) && value >= 0 && value <= 255)
+    && (octets[0] === 10 || (octets[0] === 192 && octets[1] === 168) || (octets[0] === 172 && octets[1]! >= 16 && octets[1]! <= 31));
+  if (privateV4 || host.startsWith("fc") || host.startsWith("fd") || host.endsWith(".local")) {
+    return "This endpoint is on a private network. The API key and prompts will be sent there.";
+  }
+  return undefined;
+}
 
 /** Up to this many custom endpoints may be saved. */
 export const MAX_CUSTOM_ENDPOINTS = 20;

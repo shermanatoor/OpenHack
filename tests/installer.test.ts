@@ -33,7 +33,20 @@ while [ "$#" -gt 0 ]; do
   case "$1" in https://*) url=$1; shift ;; -o) dest=$2; shift 2 ;; *) shift ;; esac
 done
 printf '%s\\n' "$url" >> "$TEST_URL_LOG"
-case "$url" in *.sha256\\?download=1) cp "$TEST_CHECKSUM" "$dest" ;; *) cp "$TEST_ARCHIVE" "$dest" ;; esac
+case "$url" in
+  *.sha256\\?download=1) cp "$TEST_CHECKSUM" "$dest" ;;
+  *.sig\\?download=1) printf '%s\\n' 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==' > "$dest" ;;
+  *) cp "$TEST_ARCHIVE" "$dest" ;;
+esac
+`,
+    openssl: `#!/bin/sh
+if [ "$1" = base64 ]; then
+  if command -v python3 >/dev/null 2>&1; then python3 -c 'import sys,base64; sys.stdout.buffer.write(base64.b64decode(sys.stdin.read()))'
+  else base64 -d; fi
+  exit 0
+fi
+[ -z "$TEST_SIG_FAIL" ] || exit 1
+exit 0
 `,
   };
   for (const [name, body] of Object.entries(scripts)) {
@@ -60,6 +73,7 @@ for (const [os, arch, target] of [["Darwin", "arm64", "darwin-arm64"], ["Darwin"
     expect((await stat(binary)).mode & 0o777).toBe(0o755);
     expect(await readFile(join(f.home, ".local/bin/openhack-licenses/BUN-LICENSE.md"), "utf8")).toContain("license fixture");
     expect(await readFile(f.log, "utf8")).toContain(`/releases/download/v2.1.1/openhack-2.1.1-${target}.tar.gz`);
+    expect(await readFile(f.log, "utf8")).toContain(`/releases/download/v2.1.1/openhack-2.1.1-${target}.tar.gz.sig`);
     expect(result.out).toContain('export PATH="$HOME/.local/bin:$PATH"');
   });
 }
@@ -74,6 +88,16 @@ test("installer preserves an existing installation after bad checksum or failed 
   const missing = await f.run(["--install-dir", dir], { TEST_DOWNLOAD_FAIL: "1" });
   expect(missing.code).not.toBe(0);
   expect(missing.err).toContain("Draft releases are not installable");
+  expect(await readFile(binary, "utf8")).toBe("existing");
+});
+
+test("installer refuses an archive whose signature is missing or not from OpenHack", async () => {
+  const f = await fixture();
+  const dir = join(f.root, "custom bin"); await mkdir(dir);
+  const binary = join(dir, "openhack"); await writeFile(binary, "existing");
+  const refused = await f.run(["--install-dir", dir], { TEST_SIG_FAIL: "1" });
+  expect(refused.code).not.toBe(0);
+  expect(refused.err).toContain("not signed by OpenHack");
   expect(await readFile(binary, "utf8")).toBe("existing");
 });
 

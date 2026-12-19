@@ -32,6 +32,15 @@ describe("finding content coercion", () => {
     expect(html).toContain("Just text.");
   });
 
+  test("FindingMarkdown keeps http links and drops javascript links", () => {
+    const html = renderToStaticMarkup(createElement(FindingMarkdown, {
+      children: "[ok](https://example.com) [bad](javascript:alert(1))",
+    }));
+    expect(html).toContain('href="https://example.com"');
+    expect(html).not.toContain("javascript:");
+    expect(html).toContain("bad");
+  });
+
   test("CodeSnippet renders an array source without throwing", () => {
     const html = renderToStaticMarkup(
       createElement(CodeSnippet, { source: ["line one", "line two"] as unknown as string }),

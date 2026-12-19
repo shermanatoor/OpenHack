@@ -1,7 +1,18 @@
+import { execFile } from "node:child_process";
 import { constants } from "node:fs";
 import { mkdir, lstat, link, open, rename, unlink } from "node:fs/promises";
-import { homedir } from "node:os";
+import { homedir, userInfo } from "node:os";
 import { dirname, resolve } from "node:path";
+import { promisify } from "node:util";
+
+const execFileAsync = promisify(execFile);
+
+async function restrictWindowsAcl(path: string): Promise<void> {
+  const account = userInfo().username;
+  // Drop inherited Everyone/Users rights, then grant only this account. New files inherit it.
+  await execFileAsync("icacls", [path, "/inheritance:r"]);
+  await execFileAsync("icacls", [path, "/grant:r", `${account}:(OI)(CI)F`]);
+}
 
 export function dataHome(home?: string): string {
   return resolve(home ?? process.env.OPENHACK_HOME ?? `${homedir()}/.openhack`);
@@ -11,7 +22,10 @@ export async function privateDirectory(path: string): Promise<void> {
   const info = await lstat(path);
   if (!info.isDirectory() || info.isSymbolicLink()) throw new Error(`Storage must be a real directory: ${path}`);
   // Windows uses inherited ACLs, not POSIX directory modes; fchmod fails there.
-  if (process.platform === "win32") return;
+  if (process.platform === "win32") {
+    await restrictWindowsAcl(path);
+    return;
+  }
   const directory = await open(path, constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW);
   try { await directory.chmod(0o700); } finally { await directory.close(); }
 }

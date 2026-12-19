@@ -4,7 +4,10 @@ import { reasoningEfforts } from "../harnesses/code-scanning/openai";
 import type { Finding, Report, Status } from "../harnesses/code-scanning/types";
 export type { Finding, Report, Severity, Status } from "../harnesses/code-scanning/types";
 
-const modelSchema = z.string().trim().min(1).max(200);
+const modelSchema = z.string().trim().min(1).max(200).refine(
+  value => !value.startsWith("-") && !/[\s\u0000-\u001f\u007f]/.test(value),
+  "Use a model ID without spaces, control characters, or a leading dash.",
+);
 const providerRefSchema = z.string().refine(value => (providerIds as readonly string[]).includes(value) || isCustomRef(value), "Unknown provider.").transform(value => value as ProviderRef);
 export const settingsSchema = z.object({
   provider: providerRefSchema,

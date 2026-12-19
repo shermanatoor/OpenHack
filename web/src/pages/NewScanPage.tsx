@@ -206,7 +206,7 @@ export function NewScanPage({ scans, onStarted, onCancel }: {
             <div className="settings-card-header">
               <div>
                 <h2>Project</h2>
-                <p>{projects.length ? "Choose a project you have scanned before, or another folder. It's scanned on this machine." : "Choose the folder to scan. It's scanned on this machine."}</p>
+                <p>{projects.length ? "Choose a project you have scanned before, or another folder. It's scanned on this machine." : "Choose the folder to scan. It's scanned on this machine."} Source excerpts go to the selected model. An untrusted repository can try to steer that model; review findings before acting on them.</p>
               </div>
             </div>
             {projects.length ? (

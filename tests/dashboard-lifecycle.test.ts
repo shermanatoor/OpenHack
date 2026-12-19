@@ -37,6 +37,8 @@ test("managed foreground status and authenticated shutdown keep the token privat
   const health = await fetch(`${app.url}/api/health`).then(response => response.json());
   expect(health.instanceId).toBe(runtime.instanceId);
   expect(health.token).toBeUndefined();
+  expect((await fetch(`${app.url}/api/scans`)).status).toBe(403);
+  expect((await fetch(`${app.url}/api/scans`, { headers: { "X-OpenHack-Token": runtime.token } })).status).toBe(200);
   const headers = { "Content-Type": "application/json", "X-OpenHack-Client": "dashboard" };
   expect((await fetch(`${app.url}/api/shutdown`, { method: "POST", headers, body: JSON.stringify({ instanceId: runtime.instanceId }) })).status).toBe(403);
   expect((await fetch(`${app.url}/api/shutdown`, { method: "POST", headers: { ...headers, "X-OpenHack-Token": runtime.token }, body: JSON.stringify({ instanceId: crypto.randomUUID() }) })).status).toBe(403);

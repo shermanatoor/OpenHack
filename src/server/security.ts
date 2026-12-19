@@ -1,3 +1,36 @@
+import { timingSafeEqual } from "node:crypto";
+
+export const SESSION_COOKIE = "openhack_session";
+
+export function tokensEqual(supplied: string, expected: string): boolean {
+  const left = Buffer.from(supplied);
+  const right = Buffer.from(expected);
+  return left.length === right.length && left.length > 0 && timingSafeEqual(left, right);
+}
+
+export function cookieValue(header: string | null, name: string): string | undefined {
+  if (!header) return undefined;
+  for (const part of header.split(";")) {
+    const trimmed = part.trim();
+    const cut = trimmed.indexOf("=");
+    if (cut > 0 && trimmed.slice(0, cut) === name) return trimmed.slice(cut + 1);
+  }
+  return undefined;
+}
+
+export function sessionCookie(token: string): string {
+  return `${SESSION_COOKIE}=${token}; HttpOnly; SameSite=Strict; Path=/`;
+}
+
+/** Production dashboards require the instance token. Tests that start without lifecycle stay open. */
+export function sessionRequestError(request: Request, token: string | undefined): string | undefined {
+  if (!token) return undefined;
+  const header = request.headers.get("x-openhack-token") ?? "";
+  const cookie = cookieValue(request.headers.get("cookie"), SESSION_COOKIE) ?? "";
+  if (tokensEqual(header, token) || tokensEqual(cookie, token)) return undefined;
+  return "Open OpenHack from the terminal so this browser can use the dashboard.";
+}
+
 /** Only the dashboard served by this loopback process may issue browser requests. */
 export function localRequestError(request: Request, port: number, devOrigins: readonly string[] = []): string | undefined {
   const hosts = new Set([`127.0.0.1:${port}`, `localhost:${port}`]);
