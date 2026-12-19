@@ -9,8 +9,8 @@ import { standalone as builtStandalone } from "../server/embedded";
 import { version as builtVersion } from "../../package.json";
 import { INSTALL_COMMAND, type UpdateView } from "../shared/updates";
 
-const LATEST_URL = "https://api.github.com/repos/openhackai/OpenHack/releases/latest";
-const DOWNLOAD_URL = "https://github.com/openhackai/OpenHack/releases/download";
+const LATEST_URL = "https://api.github.com/repos/theclouddj/OpenHack/releases/latest";
+const DOWNLOAD_URL = "https://github.com/theclouddj/OpenHack/releases/download";
 const NOTICES = ["LICENSE", "THIRD_PARTY_NOTICES.md", "BUN-LICENSE.md", "FONT-LICENSE.txt", "DEPENDENCY-LICENSES.txt"] as const;
 /**
  * The keys OpenHack signs its releases with (Ed25519 public keys). An update is installed only when one of
@@ -50,7 +50,7 @@ export function newer(candidate: string, current: string): boolean {
 
 /** The release download for this machine, or undefined where none is published. */
 export function releaseTarget(platform: string = process.platform, arch: string = process.arch): string | undefined {
-  if ((platform !== "darwin" && platform !== "linux") || (arch !== "arm64" && arch !== "x64")) return undefined;
+  if (platform !== "linux" || (arch !== "arm64" && arch !== "x64")) return undefined;
   return `${platform}-${arch}`;
 }
 

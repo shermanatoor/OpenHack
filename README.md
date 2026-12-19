@@ -13,13 +13,13 @@ Scan history, findings, notes, and configuration stay in your local workspace. N
 
 ## Install
 
-On macOS or Linux:
+On Linux:
 
 ```sh
-curl -fsSL https://install.openhack.com | sh
+curl -fsSL https://raw.githubusercontent.com/theclouddj/OpenHack/main/install.sh | sh
 ```
 
-The installer currently selects **v2.1.1**. It detects your OS and processor, downloads the matching GitHub release archive, verifies its SHA-256 checksum and Ed25519 signature, and installs `openhack` in `~/.local/bin`. License notices are preserved in `~/.local/bin/openhack-licenses`. It needs no sudo, does not modify shell profiles, and does not start the app automatically. If needed, add the directory to your current terminal's PATH:
+The installer currently selects **v2.1.1**. It detects the processor, downloads the matching Linux GitHub release archive, verifies its SHA-256 checksum and Ed25519 signature, and installs `openhack` in `~/.local/bin`. License notices are preserved in `~/.local/bin/openhack-licenses`. It needs no sudo, does not modify shell profiles, and does not start the app automatically. If needed, add the directory to your current terminal's PATH:
 
 ```sh
 export PATH="$HOME/.local/bin:$PATH"
@@ -29,17 +29,15 @@ openhack
 To select a version or installation directory:
 
 ```sh
-curl -fsSL https://install.openhack.com | sh -s -- --version 2.1.1 --install-dir "$HOME/.local/bin"
+curl -fsSL https://raw.githubusercontent.com/theclouddj/OpenHack/main/install.sh | sh -s -- --version 2.1.1 --install-dir "$HOME/.local/bin"
 ```
 
-**Release status:** [v2.1.1 is available](https://github.com/openhackai/OpenHack/releases/tag/v2.1.1) for macOS and Linux. Both macOS builds are Developer ID signed and Apple notarized. Windows downloads are deferred until publisher signing is ready. Earlier releases use the previous harness and are not installed by this script.
+**Release status:** Linux archives are published on [GitHub Releases](https://github.com/theclouddj/OpenHack/releases). The installer selects **v2.1.1** when that tag is published. Earlier releases use the previous harness and are not installed by this script.
 
-To install manually, use the standalone downloads on [GitHub Releases](https://github.com/openhackai/OpenHack/releases). Choose the archive matching your operating system and processor:
+To install manually, use the standalone downloads on [GitHub Releases](https://github.com/theclouddj/OpenHack/releases). Choose the archive matching your processor:
 
 | Operating system | Processor | Archive suffix |
 | --- | --- | --- |
-| macOS | Apple Silicon | `darwin-arm64.tar.gz` |
-| macOS | Intel | `darwin-x64.tar.gz` |
 | Linux | ARM64 | `linux-arm64.tar.gz` |
 | Linux | x64 | `linux-x64.tar.gz` |
 
@@ -246,7 +244,7 @@ An update downloads the release for your system from GitHub, checks it against i
 
 The check asks GitHub for the latest release and sends nothing about you or your work. Turn it off in Settings, with `openhack config set updateCheck off`, or with `OPENHACK_NO_UPDATE_CHECK=1`; you can still update by hand.
 
-Version 2.0.0 has no updater. Run the installer again once to get one: `curl -fsSL https://install.openhack.com | sh`. A copy run from source is updated with git, and Windows downloads are replaced by hand.
+Version 2.0.0 has no updater. Run the installer again once to get one: `curl -fsSL https://raw.githubusercontent.com/theclouddj/OpenHack/main/install.sh | sh`. A copy run from source is updated with git.
 
 ## Anonymous install and update event
 
@@ -265,7 +263,7 @@ Turn it off in Settings → Workspace, with `openhack config set telemetry off`,
 Install the Bun version pinned in `.bun-version`, then:
 
 ```sh
-git clone https://github.com/openhackai/OpenHack.git
+git clone https://github.com/theclouddj/OpenHack.git
 cd OpenHack
 bun install --frozen-lockfile
 bun run dev
@@ -304,7 +302,7 @@ bun run build:standalone
 bun run test:standalone
 ```
 
-This creates `dist/openhack` (or `dist/openhack.exe`) for the build machine. To build all supported targets, or one target:
+This creates `dist/openhack` for the build machine. To build both Linux targets, or one target:
 
 ```sh
 bun run build:all
@@ -314,13 +312,9 @@ bun run build:standalone --target=bun-linux-x64
 bun run package:standalone bun-linux-x64
 ```
 
-Cross-platform executables are written to `dist/standalone/<platform>/`; versioned archives and checksums go to `dist/releases/`. `bun run sign:release` signs each archive with the release key named by `OPENHACK_RELEASE_KEY_FILE`; the in-app updater installs only signed releases. CI builds and smoke-tests each of the six targets on its corresponding operating system and architecture, including dashboard assets and start/reuse/stop behavior with no runtime on `PATH`.
+Linux executables are written to `dist/standalone/<platform>/`; versioned archives and checksums go to `dist/releases/`. `bun run sign:release` signs each archive with the release key named by `OPENHACK_RELEASE_KEY_FILE`; the in-app updater installs only signed releases. CI builds and smoke-tests the Linux ARM64 and x64 targets on matching runners, including dashboard assets and start/reuse/stop behavior with no runtime on `PATH`.
 
-The general build workflow uploads unsigned CI artifacts. The separate **Signed macOS builds** workflow runs manually from `main`: it signs with Developer ID, requires Apple notarization to succeed, tests the signed executable on its native architecture, and only then packages the archive and final checksums. It never publishes a release automatically. Windows publisher signing remains a separate release prerequisite. A successful cross-compile alone is not a native runtime test.
-
-The macOS workflow uses these Actions secrets: `MACOS_CERTIFICATE_P12` (base64 PKCS#12 identity including the intermediate certificate), `MACOS_CERTIFICATE_PASSWORD`, `MACOS_SIGNING_IDENTITY`, `APPLE_NOTARY_KEY_P8`, `APPLE_NOTARY_KEY_ID`, and `APPLE_NOTARY_ISSUER`. Signing keys are imported into an isolated temporary keychain and removed after the job. No credentials belong in this repository. The workflow refuses to run against unmerged branches.
-
-For local signing, set `OPENHACK_SIGNING_IDENTITY`, `OPENHACK_SIGNING_KEYCHAIN`, `OPENHACK_NOTARY_KEY_FILE`, `OPENHACK_NOTARY_KEY_ID`, and `OPENHACK_NOTARY_ISSUER`, then run `bash scripts/macos/sign-and-notarize.sh dist/standalone/darwin-arm64/openhack` (or the `darwin-x64` executable). An Apple rejection or timeout fails the command. Bare executable files cannot have notarization tickets stapled; Apple records their signed hashes. Never modify or re-sign an accepted binary before packaging it.
+The **Linux releases** workflow uploads unsigned CI artifacts for those two Linux targets. It never publishes a release automatically. A successful cross-compile alone is not a native runtime test.
 
 ## License
 
@@ -328,6 +322,6 @@ Copyright (c) 2026 OpenHack. OpenHack is licensed under the **GNU Affero General
 
 This license applies from the license-change commit onward. The previously published **v2.0.0** release and earlier MIT-licensed revisions retain their original MIT terms.
 
-Source code and build instructions are available in [this repository](https://github.com/openhackai/OpenHack). For a release, use its matching Git tag to obtain the corresponding source.
+Source code and build instructions are available in [this repository](https://github.com/theclouddj/OpenHack). For a release, use its matching Git tag to obtain the corresponding source.
 
 Third-party components retain their own licenses; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Standalone distributions include Bun, font, and dependency license notices.

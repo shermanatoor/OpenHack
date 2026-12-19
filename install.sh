@@ -13,10 +13,9 @@ cleanup() {
   [ -z "${work:-}" ] || rm -rf "$work"
   [ -z "${pending:-}" ] || rm -f "$pending"
 }
-# Any Docker runtime pentests can use: Docker Desktop, OrbStack, Colima or a docker CLI.
+# Any Docker runtime pentests can use: a docker CLI or Colima.
 docker_present() {
-  command -v docker >/dev/null 2>&1 || command -v colima >/dev/null 2>&1 \
-    || [ -d /Applications/Docker.app ] || [ -d /Applications/OrbStack.app ]
+  command -v docker >/dev/null 2>&1 || command -v colima >/dev/null 2>&1
 }
 docker_note() {
   docker_present && return 0
@@ -45,9 +44,8 @@ main() {
     || fail 'Use a stable version such as 2.1.1 (v2 or newer).'
   case "$install_dir" in /*) ;; *) fail '--install-dir must be an absolute path' ;; esac
   case "$(uname -s)" in
-    Darwin) platform=darwin ;;
     Linux) platform=linux ;;
-    *) fail 'This installer supports macOS and Linux. For Windows, download the ZIP from GitHub Releases.' ;;
+    *) fail 'This installer supports Linux. Build from source on other systems: https://github.com/theclouddj/OpenHack' ;;
   esac
   case "$(uname -m)" in
     arm64|aarch64) arch=arm64 ;;
@@ -71,10 +69,10 @@ main() {
   work=$(mktemp -d "${TMPDIR:-/tmp}/openhack-install.XXXXXX")
   name="openhack-$version-$platform-$arch"
   archive="$name.tar.gz"
-  base="https://github.com/openhackai/OpenHack/releases/download/v$version"
+  base="https://github.com/theclouddj/OpenHack/releases/download/v$version"
   printf 'Downloading OpenHack %s for %s-%s…\n' "$version" "$platform" "$arch"
   download "$base/$archive?download=1" "$work/$archive" \
-    || fail "Could not download v$version for $platform-$arch. Check your connection and that this version is published at https://github.com/openhackai/OpenHack/releases. Draft releases are not installable."
+    || fail "Could not download v$version for $platform-$arch. Check your connection and that this version is published at https://github.com/theclouddj/OpenHack/releases. Draft releases are not installable."
   download "$base/$archive.sha256?download=1" "$work/checksum" || fail 'Could not download the release checksum; nothing was installed.'
   expected=$(awk -v file="$archive" 'NR == 1 && NF == 2 && $2 == file && length($1) == 64 && $1 !~ /[^0-9a-f]/ {hash=$1} END {if(NR != 1 || hash == "") exit 1; print hash}' "$work/checksum") \
     || fail 'Invalid release checksum file; nothing was installed.'
