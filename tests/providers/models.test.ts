@@ -2,7 +2,7 @@ import { afterEach, expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { listProviderModels, morphPrices } from "../../src/providers/models";
+import { listProviderModels, morphPrices, openRouterCatalog, openRouterPrices } from "../../src/providers/models";
 import type { CliRequest } from "../../src/providers/cli-process";
 import { LocalWorkspace } from "../../src/core/workspace";
 
@@ -153,4 +153,26 @@ test("Morph models missing from the catalog are priced as the model they extend"
   expect(morphPrices(catalog, "morph-kimik3-fast-abliterated")).toEqual(fast);
   expect(morphPrices(catalog, "morph-v3-fast")).toBeUndefined();
   expect(morphPrices(catalog, "kimi-latest")).toBeUndefined();
+});
+
+test("OpenRouter catalog prices DeepSeek in USD per million tokens", async () => {
+  const catalog = await openRouterCatalog(async url => {
+    expect(url).toBe("https://openrouter.ai/api/v1/models");
+    return Response.json({ data: [
+      { id: "deepseek/deepseek-chat", canonical_slug: "deepseek/deepseek-chat-v3", pricing: { prompt: "0.0000002574", completion: "0.0000010287" } },
+      { id: "deepseek/deepseek-v3.2", pricing: { prompt: "0.00000026", completion: "0.00000038", input_cache_read: "0.00000013" } },
+      { id: "unpriced/model", pricing: { prompt: "-1", completion: "0.000001" } },
+    ] });
+  });
+  const chat = openRouterPrices(catalog, "deepseek/deepseek-chat")!;
+  expect(chat.input).toBeCloseTo(0.2574);
+  expect(chat.cachedInput).toBeCloseTo(0.2574);
+  expect(chat.output).toBeCloseTo(1.0287);
+  expect(openRouterPrices(catalog, "deepseek/deepseek-chat-v3")).toEqual(chat);
+  const v32 = openRouterPrices(catalog, "deepseek/deepseek-v3.2")!;
+  expect(v32.input).toBeCloseTo(0.26);
+  expect(v32.cachedInput).toBeCloseTo(0.13);
+  expect(v32.output).toBeCloseTo(0.38);
+  expect(openRouterPrices(catalog, "unpriced/model")).toBeUndefined();
+  expect(openRouterPrices(catalog, "deepseek-chat")).toBeUndefined();
 });

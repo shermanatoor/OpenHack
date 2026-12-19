@@ -152,15 +152,68 @@ async function morphModels(key: string | undefined, request: NonNullable<ModelLi
   });
 }
 
+export interface TokenPrices { input: number; cachedInput: number; output: number }
+export interface OpenRouterModelInfo { id: string; canonical?: string; prices?: TokenPrices }
+
+const openRouterCatalogSchema = z.object({
+  data: z.array(z.object({
+    id: z.string(),
+    canonical_slug: z.string().optional(),
+    pricing: z.object({
+      prompt: z.union([z.string(), z.number()]).optional(),
+      completion: z.union([z.string(), z.number()]).optional(),
+      input_cache_read: z.union([z.string(), z.number()]).optional(),
+    }).passthrough().optional(),
+  }).passthrough()),
+});
+
+/** OpenRouter reports USD per token. OpenHack stores USD per million tokens. */
+function perMillion(value: string | number | undefined): number | undefined {
+  if (value === undefined) return undefined;
+  const amount = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(amount) && amount >= 0 ? amount * 1_000_000 : undefined;
+}
+
+/**
+ * OpenRouter's public catalog, including DeepSeek and the other hosted models.
+ * Without these prices a scan or pentest cannot apply its spend limit.
+ */
+export async function openRouterCatalog(request: NonNullable<ModelListOptions["request"]> = fetch, signal?: AbortSignal): Promise<OpenRouterModelInfo[]> {
+  const response = await request("https://openrouter.ai/api/v1/models", { redirect: "follow", signal: signal ?? AbortSignal.timeout(20_000) });
+  if (!response.ok) { await response.body?.cancel().catch(() => {}); throw new Error(`OpenRouter could not list models (HTTP ${response.status}).`); }
+  const catalog = openRouterCatalogSchema.parse(await readJsonLimited(response, MAX_LIST_BYTES));
+  return catalog.data.map(model => {
+    const input = perMillion(model.pricing?.prompt);
+    const output = perMillion(model.pricing?.completion);
+    const cached = perMillion(model.pricing?.input_cache_read);
+    return {
+      id: model.id,
+      ...(model.canonical_slug ? { canonical: model.canonical_slug } : {}),
+      ...(input !== undefined && output !== undefined ? { prices: { input, cachedInput: cached ?? input, output } } : {}),
+    };
+  });
+}
+
+/** Match the saved model ID, or the catalog slug OpenRouter lists beside it. */
+export function openRouterPrices(catalog: readonly OpenRouterModelInfo[], model: string): TokenPrices | undefined {
+  const hit = catalog.find(item => item.id === model || item.canonical === model);
+  return hit?.prices;
+}
+
 /** GET {baseUrl}/models on the custom endpoint (OpenAI's list shape). */
 /**
  * Some providers list their models to anyone, so a working model list does not prove the key.
  * Those that have a key-check endpoint are asked directly (OpenRouter: GET /key, 401 for a bad key).
  */
+export function isOpenRouterUrl(baseUrl: string): boolean {
+  try {
+    const host = new URL(baseUrl).hostname.toLowerCase();
+    return host === "openrouter.ai" || host.endsWith(".openrouter.ai");
+  } catch { return false; }
+}
+
 export async function checkEndpointKey(endpoint: CustomEndpoint, key: string, request: NonNullable<ModelListOptions["request"]> = fetch): Promise<void> {
-  let host = "";
-  try { host = new URL(endpoint.baseUrl).hostname.toLowerCase(); } catch { return; }
-  if (host !== "openrouter.ai" && !host.endsWith(".openrouter.ai")) return;
+  if (!isOpenRouterUrl(endpoint.baseUrl)) return;
   const response = await request(`${endpoint.baseUrl.replace(/\/$/, "")}/key`, { headers: { Authorization: `Bearer ${key}` }, redirect: "error", signal: AbortSignal.timeout(20_000) })
     .catch(() => undefined);
   if (!response) return; // unreachable now: the model list already reached it, so don't block on this
