@@ -167,8 +167,8 @@ test("the dashboard reports, checks and starts an update, and refuses while work
   const server = startDashboard({ workspace: {} as DashboardWorkspace, port: 0, updater, lifecycle: { home: "/fixture", instanceId: "i", token: "t", activeScans: () => active, shutdown: async () => {} } });
   servers.push(server);
   const url = `http://127.0.0.1:${server.port}/api/update`;
-  const headers = { "Content-Type": "application/json", "X-OpenHack-Client": "dashboard" };
-  expect(await fetch(url).then(response => response.json())).toEqual({ update: view });
+  const headers = { "Content-Type": "application/json", "X-OpenHack-Client": "dashboard", "X-OpenHack-Token": "t" };
+  expect(await fetch(url, { headers: { "X-OpenHack-Token": "t" } }).then(response => response.json())).toEqual({ update: view });
   expect((await fetch(`${url}/check`, { method: "POST", headers, body: "{}" })).status).toBe(200);
   const refused = await fetch(`${url}/install`, { method: "POST", headers, body: "{}" });
   expect(refused.status).toBe(409);

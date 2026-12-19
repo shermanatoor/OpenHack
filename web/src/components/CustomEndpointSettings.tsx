@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import type { SettingsResponse, SettingsView } from "../../../src/shared/contracts";
-import { customEndpointSchema, customKeyName, type CustomEndpoint, type ProviderStatus } from "../../../src/shared/providers";
+import { customEndpointSchema, customEndpointWarning, customKeyName, type CustomEndpoint, type ProviderStatus } from "../../../src/shared/providers";
 import { errorMessage, request } from "../api";
 import { Button, Dialog, DialogTitle, Input, Select } from "./controls";
 import { X } from "./nucleo-icons";
@@ -114,6 +114,7 @@ export function CustomEndpointDialog({
         <span>Base URL</span>
         <Input value={draft.baseUrl} onChange={(event) => set("baseUrl", event.target.value)} placeholder="https://gateway.example.com/v1" spellCheck={false} inputMode="url" disabled={busy} />
         <small>The URL before /chat/completions or /responses, usually ending in /v1.</small>
+        {customEndpointWarning(draft.baseUrl) && <small role="status">{customEndpointWarning(draft.baseUrl)}</small>}
       </label>
       <div className="field-grid">
         <div className="field">

@@ -100,7 +100,9 @@ export async function openDashboard(workspace: Pick<LocalWorkspace, "home">, por
   const status = await getDashboardStatus(workspace, port);
   if (status.state !== "running" && status.state !== "unmanaged") throw new Error(status.detail ?? "The dashboard is not running.");
   // A machine with no way to open a browser (a server, a minimal Linux) still has a running dashboard.
-  await openBrowser(status.url).catch(() => console.error(`Open ${status.url} in your browser.`));
+  const runtime = status.state === "running" ? await readRuntime(workspace.home, port) : undefined;
+  const openUrl = runtime ? `${status.url}/?ohs=${runtime.token}` : status.url;
+  await openBrowser(openUrl).catch(() => console.error(`Open ${openUrl} in your browser.`));
   return status;
 }
 
@@ -180,15 +182,20 @@ export async function runDashboard(workspace: LocalWorkspace, port: number, noOp
     const existing = await getDashboardStatus(workspace, port);
     if (existing.state !== "running" && existing.state !== "unmanaged") throw error;
     console.log(`OpenHack is already running at ${url}`);
-    if (!noOpen) await openBrowser(url).catch(() => console.error(`Open ${url} in your browser.`));
+    if (!noOpen) {
+      const existingRuntime = await readRuntime(workspace.home, port);
+      const openUrl = existingRuntime ? `${url}/?ohs=${existingRuntime.token}` : url;
+      await openBrowser(openUrl).catch(() => console.error(`Open ${openUrl} in your browser.`));
+    }
     return undefined;
   }
   process.once("SIGINT", onSignal);
   process.once("SIGTERM", onSignal);
   // The install or update event, if this version has not been reported. It never delays or fails the dashboard.
   void workspace.getConfiguration().then(settings => reportVersion({ home: workspace.home, setting: settings.telemetry })).catch(() => {});
-  console.log(`OpenHack dashboard: ${url}\nData: ${safe(workspace.home)}\nPress Ctrl+C to stop.`);
-  if (!noOpen) await openBrowser(url).catch(() => console.error(`Open ${url} in your browser.`));
+  const openUrl = `${url}/?ohs=${runtime.token}`;
+  console.log(`OpenHack dashboard: ${openUrl}\nData: ${safe(workspace.home)}\nPress Ctrl+C to stop.`);
+  if (!noOpen) await openBrowser(openUrl).catch(() => console.error(`Open ${openUrl} in your browser.`));
   return server;
 }
 

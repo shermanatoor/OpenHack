@@ -128,6 +128,13 @@ export function FindingMarkdown({ children, file = "" }: { children: unknown; fi
   const text = asMarkdown(children);
   return <div className="fd-prose"><Markdown components={{
     img: ({ alt }) => <>{alt}</>,
+    a: ({ href, children }) => {
+      // Finding text comes from a model that read the target. javascript: and other schemes stay text.
+      if (href && (/^https?:\/\//i.test(href) || href.startsWith("#/"))) {
+        return <a href={href} target={href.startsWith("#/") ? undefined : "_blank"} rel={href.startsWith("#/") ? undefined : "noopener noreferrer"}>{children}</a>;
+      }
+      return <>{children}</>;
+    },
     pre: ({ node }) => {
       const code = node?.children[0];
       if (code?.type !== "element") return null;

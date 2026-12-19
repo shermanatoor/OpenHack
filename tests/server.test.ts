@@ -175,6 +175,12 @@ describe("local dashboard API", () => {
     const response = await fetch(`http://127.0.0.1:${server.port}/api/health`);
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ home: settings.home, instanceId: "test-instance", activeScans: 2 });
+    expect((await fetch(`http://127.0.0.1:${server.port}/api/scans`)).status).toBe(403);
+    expect((await fetch(`http://127.0.0.1:${server.port}/api/scans`, { headers: { "X-OpenHack-Token": "test-token" } })).status).not.toBe(403);
+    const opened = await fetch(`http://127.0.0.1:${server.port}/?ohs=test-token`, { redirect: "manual" });
+    expect(opened.status).toBe(302);
+    expect(opened.headers.get("set-cookie")).toContain("openhack_session=test-token");
+    expect((await fetch(`http://127.0.0.1:${server.port}/?ohs=wrong-token`, { redirect: "manual" })).status).toBe(403);
   });
 
   test("serves persisted state and validates changes before invoking the workspace", async () => {

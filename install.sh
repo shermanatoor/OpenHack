@@ -59,7 +59,7 @@ main() {
       fail 'These Linux downloads require glibc; Alpine/musl is not supported.'
     fi
   fi
-  for tool in curl tar mktemp mkdir chmod mv rm; do
+  for tool in curl tar mktemp mkdir chmod mv rm openssl; do
     command -v "$tool" >/dev/null 2>&1 || fail "Required system tool not found: $tool"
   done
   if command -v sha256sum >/dev/null 2>&1; then hash_tool=sha256sum
@@ -82,6 +82,21 @@ main() {
   else actual=$(shasum -a 256 "$work/$archive"); fi
   actual=${actual%% *}
   [ "$actual" = "$expected" ] || fail 'Checksum mismatch; nothing was installed.'
+  # The checksum sits beside the download, so it only catches a damaged file. The Ed25519
+  # signature is what says OpenHack published the archive. Same message as the in-app updater:
+  # archive name, newline, SHA-256, newline.
+  download "$base/$archive.sig?download=1" "$work/signature" || fail 'Could not download the release signature; nothing was installed.'
+  signature=$(tr -d ' \t\r\n' < "$work/signature")
+  printf '%s\n' "$signature" | awk 'length($0) == 88 && $0 ~ /^[A-Za-z0-9+\/]+==$/ {ok=1} END {exit !ok}' \
+    || fail 'Invalid release signature file; nothing was installed.'
+  printf '%s' "$signature" | openssl base64 -d -A > "$work/signature.bin" 2>/dev/null \
+    || fail 'Invalid release signature file; nothing was installed.'
+  printf '%s\n%s\n' "$archive" "$actual" > "$work/signed-message"
+  printf '%s\n' '-----BEGIN PUBLIC KEY-----' \
+    'MCowBQYDK2VwAyEAMyg0ZNrxS78cH/YhLpaKmCkIfi85E2p3Nf7ds8QrelI=' \
+    '-----END PUBLIC KEY-----' > "$work/release.pub"
+  openssl pkeyutl -verify -pubin -inkey "$work/release.pub" -sigfile "$work/signature.bin" -rawin -in "$work/signed-message" >/dev/null 2>&1 \
+    || fail 'The download is not signed by OpenHack; nothing was installed.'
   # Stream only known members to files we create. Never extract archive paths to disk.
   tar -xOzf "$work/$archive" "$name/openhack" > "$work/openhack" \
     || fail 'The release archive is missing the executable.'

@@ -12,7 +12,7 @@ import { settingsPatchSchema, startScanSchema, triagePatchSchema } from "../shar
 import { chatAskSchema } from "../shared/chat";
 import { dashboardFile } from "./static";
 import { standalone } from "./embedded";
-import { localRequestError, mutationRequestError, securityHeaders } from "./security";
+import { localRequestError, mutationRequestError, securityHeaders, sessionCookie, sessionRequestError, tokensEqual } from "./security";
 import { DirectoryListingError, directoryListSchema, listDirectories } from "./directories";
 import { FolderPickerError, pickNativeFolder, type FolderPicker } from "./folder-picker";
 import { openFindingSource, sourceEditors } from "./editors";
@@ -63,6 +63,7 @@ class HttpError extends Error {
 const resumeSchema = z.object({ steps: z.number().int().min(1).max(30).optional() }).strict();
 const credentialSchema = z.object({ key: z.string().trim().min(1).max(8192).regex(/^[^\s\u0000-\u001f\u007f]+$/) }).strict();
 const emptyBodySchema = z.object({}).strict();
+const consentSchema = z.object({ consent: z.literal(true) }).strict();
 
 async function body(request: Request): Promise<unknown> {
   const error = mutationRequestError(request);
@@ -128,7 +129,7 @@ export function startDashboard(options: DashboardOptions): Bun.Server<void> {
         headers.set("Vary", "Origin");
         if (request.method === "OPTIONS") {
           headers.set("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE");
-          headers.set("Access-Control-Allow-Headers", "Content-Type, X-OpenHack-Client");
+          headers.set("Access-Control-Allow-Headers", "Content-Type, X-OpenHack-Client, X-OpenHack-Token");
           return new Response(null, { status: 204, headers });
         }
       }
@@ -139,6 +140,10 @@ export function startDashboard(options: DashboardOptions): Bun.Server<void> {
         if (path === "/api/health" && method === "GET") {
           const home = options.lifecycle?.home ?? (await workspace.getSettings()).home;
           return json({ app: "openhack", version, home, ...(options.lifecycle ? {instanceId: options.lifecycle.instanceId, activeScans: options.lifecycle.activeScans()} : {}) });
+        }
+        if (path.startsWith("/api/")) {
+          const sessionError = sessionRequestError(request, options.lifecycle?.token);
+          if (sessionError) throw new HttpError(403, sessionError);
         }
         // An update ends with a restart, which would stop anything started in the meantime.
         if (options.updater?.busy && method !== "GET" && path !== "/api/shutdown" && !path.startsWith("/api/update")) throw new HttpError(409, "OpenHack is updating. Try again when it has restarted.");
@@ -283,25 +288,21 @@ export function startDashboard(options: DashboardOptions): Bun.Server<void> {
             if (method !== "GET") throw new HttpError(405, "Method not allowed.");
             if (what === "activity") return json({ activity: await pentests.runActivity(id, runId) });
             if (what === "findings") return json({ findings: await pentests.runFindings(id, runId) });
-            return new Response(await pentests.reportMarkdown(id, runId), {
-              headers: {
-                "Content-Type": "text/markdown; charset=utf-8",
-                "Content-Disposition": `attachment; filename="pentest-report-${runId.slice(0, 8)}.md"`,
-                "Cache-Control": "no-store",
-              },
-            });
+            headers.set("Content-Type", "text/markdown; charset=utf-8");
+            headers.set("Content-Disposition", `attachment; filename="pentest-report-${runId.slice(0, 8)}.md"`);
+            return new Response(await pentests.reportMarkdown(id, runId), { headers });
           }
           const runMatch = path.match(/^\/api\/pentests\/([a-f0-9-]{36})\/runs(?:\/([a-f0-9-]{36})(?:\/(cancel|resume))?)?$/);
           if (runMatch) {
             const id = runMatch[1]!, runId = runMatch[2], action = runMatch[3];
             if (!runId && method === "GET") return json({ runs: await pentests.runs(id) });
             if (!runId && method === "POST") {
-              if (!emptyBodySchema.safeParse(await body(request)).success) throw new HttpError(400, "Starting a pentest expects an empty JSON object.");
+              if (!consentSchema.safeParse(await body(request)).success) throw new HttpError(400, "Starting a pentest expects { consent: true } after the authorization dialog.");
               return json({ run: await pentests.startRun(id) }, 202);
             }
             if (runId && !action && method === "GET") return json({ run: await pentests.getRun(id, runId) });
             if (runId && action === "resume" && method === "POST") {
-              if (!emptyBodySchema.safeParse(await body(request)).success) throw new HttpError(400, "Resuming a pentest expects an empty JSON object.");
+              if (!consentSchema.safeParse(await body(request)).success) throw new HttpError(400, "Resuming a pentest expects { consent: true } after the authorization dialog.");
               return json({ run: await pentests.resumeRun(id, runId) }, 202);
             }
             if (runId && action === "cancel" && method === "POST") {
@@ -409,6 +410,16 @@ export function startDashboard(options: DashboardOptions): Bun.Server<void> {
         }
         if (path === "/api" || path.startsWith("/api/")) throw new HttpError(404, "API route not found.");
         if (method !== "GET" && method !== "HEAD") throw new HttpError(405, "Method not allowed.");
+        // The CLI opens this URL once. The token is exchanged for an HttpOnly cookie and stripped
+        // from the address so a later bookmark or another local user cannot reuse the query.
+        if (options.lifecycle && url.searchParams.has("ohs")) {
+          if (!tokensEqual(url.searchParams.get("ohs") ?? "", options.lifecycle.token)) {
+            throw new HttpError(403, "Open OpenHack from the terminal so this browser can use the dashboard.");
+          }
+          headers.set("Set-Cookie", sessionCookie(options.lifecycle.token));
+          headers.set("Location", path === "" ? "/" : path);
+          return new Response(null, { status: 302, headers });
+        }
         const file = await dashboardFile(webDir, path, standalone && options.webDir === undefined);
         if (!file) {
           if (path === "/" && !existsSync(resolve(webDir, "index.html"))) {
