@@ -7,10 +7,10 @@ import { z } from "zod";
 import { atomicJson, isMissing, privateDirectory, readRegular } from "./files";
 import { standalone as builtStandalone } from "../server/embedded";
 import { version as builtVersion } from "../../package.json";
-import { INSTALL_COMMAND, type UpdateView } from "../shared/updates";
+import { GITHUB_REPO, GITHUB_REPO_URL, INSTALL_COMMAND, type UpdateView } from "../shared/updates";
 
-const LATEST_URL = "https://api.github.com/repos/theclouddj/OpenHack/releases/latest";
-const DOWNLOAD_URL = "https://github.com/theclouddj/OpenHack/releases/download";
+const LATEST_URL = `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`;
+const DOWNLOAD_URL = `${GITHUB_REPO_URL}/releases/download`;
 const NOTICES = ["LICENSE", "THIRD_PARTY_NOTICES.md", "BUN-LICENSE.md", "FONT-LICENSE.txt", "DEPENDENCY-LICENSES.txt"] as const;
 /**
  * The keys OpenHack signs its releases with (Ed25519 public keys). An update is installed only when one of
