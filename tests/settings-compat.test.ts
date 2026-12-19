@@ -40,6 +40,17 @@ test("settings from the early build with one custom provider still load, with it
   } finally { warn.mockRestore(); }
 });
 
+test("a leftover telemetry setting is dropped without a warning", async () => {
+  const directory = await home({ provider: "openai", model: "gpt-5-mini", telemetry: false, steps: 12, port: 6969 });
+  const warn = spyOn(console, "error").mockImplementation(() => {});
+  try {
+    const settings = await new LocalWorkspace({ home: directory }).getConfiguration();
+    expect(settings).toMatchObject({ provider: "openai", model: "gpt-5-mini", steps: 12, port: 6969 });
+    expect("telemetry" in settings).toBe(false);
+    expect(warn).not.toHaveBeenCalled();
+  } finally { warn.mockRestore(); }
+});
+
 test("a setting this version does not know, or a value outside its limits, is left out and said once", async () => {
   const directory = await home({ provider: "anthropic", model: "claude-fixture", workers: 5000, steps: 12, port: 7000, futureSetting: { anything: true }, context: 42 });
   const warn = spyOn(console, "error").mockImplementation(() => {});

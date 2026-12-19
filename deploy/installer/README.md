@@ -1,20 +1,19 @@
-# Installer endpoint
+# Installer
 
-`https://install.openhack.com` serves the repository's `install.sh` directly as
-plain text. The same script is available at `/install.sh`. The Worker embeds the
-script at deployment time; it does not fetch mutable source on each request.
-
-From the repository root, with Cloudflare access to the OpenHack account:
+The public installer is the repository's `install.sh`, served from GitHub:
 
 ```sh
-npx wrangler@4.166.0 deploy --config deploy/installer/wrangler.toml
+curl -fsSL https://raw.githubusercontent.com/theclouddj/OpenHack/main/install.sh | sh
 ```
 
-Redeploy after changing `install.sh`. Wrangler manages the custom domain and
-HTTPS certificate. Verify that the deployed response exactly matches the source:
+The same script is at
+https://github.com/theclouddj/OpenHack/blob/main/install.sh. It downloads Linux
+release archives from https://github.com/theclouddj/OpenHack/releases.
+
+Verify the script before running it:
 
 ```sh
-curl -fsSL https://install.openhack.com -o /tmp/openhack-install.sh
+curl -fsSL https://raw.githubusercontent.com/theclouddj/OpenHack/main/install.sh -o /tmp/openhack-install.sh
 cmp install.sh /tmp/openhack-install.sh
 sh -n /tmp/openhack-install.sh
 ```

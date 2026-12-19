@@ -7,11 +7,11 @@ import { join, resolve } from "node:path";
 const roots: string[] = [];
 const installer = resolve(import.meta.dir, "../install.sh");
 afterEach(async () => { await Promise.all(roots.splice(0).map(root => rm(root, { recursive: true, force: true }))); });
-async function fixture(os = "Darwin", arch = "arm64", missingBinary = false) {
+async function fixture(os = "Linux", arch = "x86_64", missingBinary = false) {
   const root = await mkdtemp(join(tmpdir(), "openhack-installer-")); roots.push(root);
   const home = join(root, "home with spaces"), mocks = join(root, "commands");
   await mkdir(home); await mkdir(mocks);
-  const platform = os === "Darwin" ? "darwin" : "linux";
+  const platform = "linux";
   const target = arch === "arm64" || arch === "aarch64" ? "arm64" : "x64";
   const name = `openhack-2.1.1-${platform}-${target}`;
   const folder = join(root, name); await mkdir(folder);
@@ -63,7 +63,7 @@ exit 0
   return { home, root, checksum, run, log, name };
 }
 
-for (const [os, arch, target] of [["Darwin", "arm64", "darwin-arm64"], ["Darwin", "x86_64", "darwin-x64"], ["Linux", "aarch64", "linux-arm64"], ["Linux", "x86_64", "linux-x64"]]) {
+for (const [os, arch, target] of [["Linux", "aarch64", "linux-arm64"], ["Linux", "x86_64", "linux-x64"]]) {
   test(`installer verifies and installs ${target} without executing it`, async () => {
     const f = await fixture(os, arch);
     const result = await f.run();
@@ -72,8 +72,8 @@ for (const [os, arch, target] of [["Darwin", "arm64", "darwin-arm64"], ["Darwin"
     expect(await readFile(binary, "utf8")).toContain("must not be run");
     expect((await stat(binary)).mode & 0o777).toBe(0o755);
     expect(await readFile(join(f.home, ".local/bin/openhack-licenses/BUN-LICENSE.md"), "utf8")).toContain("license fixture");
-    expect(await readFile(f.log, "utf8")).toContain(`/releases/download/v2.1.1/openhack-2.1.1-${target}.tar.gz`);
-    expect(await readFile(f.log, "utf8")).toContain(`/releases/download/v2.1.1/openhack-2.1.1-${target}.tar.gz.sig`);
+    expect(await readFile(f.log, "utf8")).toContain(`https://github.com/theclouddj/OpenHack/releases/download/v2.1.1/openhack-2.1.1-${target}.tar.gz`);
+    expect(await readFile(f.log, "utf8")).toContain(`https://github.com/theclouddj/OpenHack/releases/download/v2.1.1/openhack-2.1.1-${target}.tar.gz.sig`);
     expect(result.out).toContain('export PATH="$HOME/.local/bin:$PATH"');
   });
 }
@@ -108,10 +108,11 @@ test("installer rejects malformed metadata, missing executable, unsupported host
   expect((await f.run(["--version", "../../evil"])).code).not.toBe(0);
   expect((await f.run(["--version", "2.1.0\n3.0.0"])).code).not.toBe(0);
   expect((await f.run(["--version", "0.2.4"])).code).not.toBe(0);
-  expect((await f.run([], { TEST_OS: "Windows_NT" })).err).toContain("For Windows");
+  expect((await f.run([], { TEST_OS: "Darwin" })).err).toContain("This installer supports Linux");
+  expect((await f.run([], { TEST_OS: "Windows_NT" })).err).toContain("This installer supports Linux");
   expect((await f.run([], { TEST_ARCH: "riscv64" })).err).toContain("Unsupported processor");
   expect((await f.run([], { TEST_OS: "Linux", TEST_LIBC: "musl" })).err).toContain("Alpine/musl");
-  const incomplete = await fixture("Darwin", "arm64", true);
+  const incomplete = await fixture("Linux", "x86_64", true);
   expect((await incomplete.run()).err).toContain("missing the executable");
 });
 

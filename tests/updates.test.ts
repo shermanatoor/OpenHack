@@ -34,7 +34,7 @@ async function release(version: string, options: { prints?: string; checksum?: s
   const fake = (async (input: RequestInfo | URL) => {
     const url = String(input);
     requests.push(url);
-    if (url === "https://api.github.com/repos/openhackai/OpenHack/releases/latest") return Response.json({ tag_name: `v${version}` });
+    if (url === "https://api.github.com/repos/theclouddj/OpenHack/releases/latest") return Response.json({ tag_name: `v${version}` });
     if (url.endsWith(`/v${version}/${name}.tar.gz`)) return new Response(archive, { headers: { "content-length": String(archive.byteLength) } });
     if (url.endsWith(`/v${version}/${name}.tar.gz.sha256`)) return new Response(`${sha}  ${name}.tar.gz\n`);
     if (url.endsWith(`/v${version}/${name}.tar.gz.sig`) && options.signature === "endless") {
@@ -61,7 +61,9 @@ test("versions compare as numbers, and only stable releases count", () => {
   expect(newer("2.1.0", "2.1.0")).toBe(false);
   expect(newer("2.0.9", "2.1.0")).toBe(false);
   expect(newer("3.0.0-beta.1", "2.1.0")).toBe(false);
-  expect(releaseTarget("darwin", "arm64")).toBe("darwin-arm64");
+  expect(releaseTarget("linux", "arm64")).toBe("linux-arm64");
+  expect(releaseTarget("linux", "x64")).toBe("linux-x64");
+  expect(releaseTarget("darwin", "arm64")).toBeUndefined();
   expect(releaseTarget("win32", "x64")).toBeUndefined();
 });
 
@@ -131,7 +133,7 @@ test("the newest version is not installed again, and a source checkout is never 
   await expect(current.install()).rejects.toThrow("already up to date");
   const source = new Updater({ home: app.home, version: "2.0.0", standalone: false, execPath: app.execPath, target: "test-x64", fetch: app.fake, keys });
   expect(await source.view()).toMatchObject({ available: true, canInstall: false, reason: "This copy runs from source. Update it with git." });
-  await expect(source.install()).rejects.toThrow("curl -fsSL https://install.openhack.com | sh");
+  await expect(source.install()).rejects.toThrow("curl -fsSL https://raw.githubusercontent.com/theclouddj/OpenHack/main/install.sh | sh");
   expect(await readFile(app.execPath, "utf8")).toContain("echo old");
 });
 

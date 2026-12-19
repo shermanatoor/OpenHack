@@ -233,6 +233,8 @@ export class LocalWorkspace {
     const reasoning = reasoningEfforts.find(value => value === process.env.OPENAI_REASONING_EFFORT);
     if (!persisted || typeof persisted !== "object" || Array.isArray(persisted)) throw new Error(invalidSettings(this.home));
     const raw: Record<string, unknown> = {...persisted};
+    // Telemetry was removed; leftover settings must not warn or come back on the next save.
+    delete raw.telemetry;
     // An early build had one custom endpoint: a `custom` block, provider `custom`, and its model under `custom`.
     const legacyCustom = raw.custom as { name?: string; baseUrl?: string; api?: string; auth?: string; header?: string } | undefined;
     delete raw.custom;

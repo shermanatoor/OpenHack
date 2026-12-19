@@ -17,4 +17,4 @@ export interface UpdateView {
   error?: string;
 }
 export interface UpdateResponse { update: UpdateView }
-export const INSTALL_COMMAND = "curl -fsSL https://install.openhack.com | sh";
+export const INSTALL_COMMAND = "curl -fsSL https://raw.githubusercontent.com/theclouddj/OpenHack/main/install.sh | sh";
